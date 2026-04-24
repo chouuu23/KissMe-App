@@ -1,0 +1,37 @@
+from rest_framework import generics
+from .models import User
+from .serializers import RegisterSerializer
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from rest_framework_simplejwt.views import TokenObtainPairView
+from .serializers import CustomTokenObtainPairSerializer
+
+
+class CustomLoginView(TokenObtainPairView):
+    serializer_class = CustomTokenObtainPairSerializer
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
+
+
+class ProfileView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+
+        return Response({
+            "email": user.email,
+            "name": user.name,
+            "phone_number": user.phone_number,
+            "address": user.address,
+            "profile_image": request.build_absolute_uri(user.profile_image.url) if user.profile_image else None
+        })
+
+class RegisterView(generics.CreateAPIView):
+    queryset = User.objects.all()
+    serializer_class = RegisterSerializer
+

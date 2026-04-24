@@ -1,0 +1,695 @@
+import 'package:flutter/material.dart';
+import 'services/home_service.dart';
+import 'product_detail_page.dart';
+import 'favorite_page.dart';
+import 'widgets/custom_bottom_nav.dart';
+import 'menu.dart';
+
+// ─── Design Tokens ────────────────────────────────────────────────────────────
+class AppColors {
+  static const background   = Color(0xFFFDF5F5);   // warm off-white
+  static const surface      = Color(0xFFFFFFFF);
+  static const cardSurface  = Color(0xFFFFF0F0);
+  static const primary      = Color(0xFFE8637A);   // rose pink
+  static const primaryLight = Color(0xFFF5A3B0);
+  static const primaryPale  = Color(0xFFFCE8EC);
+  static const accent       = Color(0xFFFF8FA3);
+  static const textDark     = Color(0xFF2D1B1E);
+  static const textMid      = Color(0xFF7A5560);
+  static const textLight    = Color(0xFFB89AA0);
+  static const gold         = Color(0xFFE8B84B);
+  static const green        = Color(0xFF5DB996);
+}
+
+// ─── HomeScreen ──────────────────────────────────────────────────────────────
+class HomeScreen extends StatefulWidget {
+  final String token;
+  const HomeScreen({super.key, required this.token});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late Future<Map<String, dynamic>> futureProfile;
+  late Future<List<dynamic>> futureBanners;
+  late Future<List<dynamic>> futureProducts;
+
+  int bannerIndex = 0;
+  final PageController _pageController = PageController();
+
+  @override
+  void initState() {
+    super.initState();
+    futureProfile = HomeService.getProfile();
+    futureBanners = HomeService.getBanners();
+    futureProducts = HomeService.getProducts();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      bottomNavigationBar: CustomBottomNav(token: widget.token, initialIndex: 0),
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            _buildTopBar(),
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SearchBar(),
+                  const SizedBox(height: 24),
+                  _BannerSection(
+                    futureBanners: futureBanners,
+                    bannerIndex: bannerIndex,
+                    pageController: _pageController,
+                    onPageChanged: (i) => setState(() => bannerIndex = i),
+                  ),
+                  const SizedBox(height: 28),
+                  _CategorySection(token: widget.token),
+                  const SizedBox(height: 28),
+                  _SectionHeader(title: "Featured Products", onSeeAll: () {}),
+                  const SizedBox(height: 14),
+                  _ProductSection(futureProducts: futureProducts),
+                  const SizedBox(height: 32),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Top bar ──────────────────────────────────────────────────────────────
+  Widget _buildTopBar() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x12000000),
+            blurRadius: 16,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: FutureBuilder<Map<String, dynamic>>(
+        future: futureProfile,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox(
+              height: 56,
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: AppColors.primary,
+                  strokeWidth: 2,
+                ),
+              ),
+            );
+          }
+
+          if (snapshot.hasError || !snapshot.hasData) return const SizedBox(height: 56);
+
+          final user = snapshot.data!;
+          final imageUrl = user["profile_image"] as String?;
+
+          return Row(
+            children: [
+              // Avatar with pink ring
+              Container(
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primary, AppColors.accent],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: CircleAvatar(
+                  radius: 24,
+                  backgroundColor: AppColors.surface,
+                  child: CircleAvatar(
+                    radius: 22,
+                    backgroundColor: AppColors.primaryPale,
+                    backgroundImage: imageUrl != null ? NetworkImage(imageUrl) : null,
+                    child: imageUrl == null
+                        ? const Icon(Icons.person_rounded, color: AppColors.primary, size: 22)
+                        : null,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              // Greeting
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Hello, ${user["name"] ?? "Gorgeous"} 👋",
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      user["email"] ?? "",
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textLight,
+                        letterSpacing: 0.1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Icon buttons
+              _IconButton(icon: Icons.notifications_none_rounded, onTap: () {}),
+              const SizedBox(width: 8),
+              _IconButton(
+                icon: Icons.favorite_border_rounded,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const FavoritePage()),
+                  );
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ─── Small icon button ────────────────────────────────────────────────────────
+class _IconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _IconButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: AppColors.primaryPale,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: 20, color: AppColors.primary),
+      ),
+    );
+  }
+}
+
+// ─── Search bar ───────────────────────────────────────────────────────────────
+class _SearchBar extends StatelessWidget {
+  const _SearchBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 50,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D000000),
+            blurRadius: 12,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: TextField(
+        style: const TextStyle(fontSize: 14, color: AppColors.textDark),
+        decoration: InputDecoration(
+          hintText: "Search jewellery…",
+          hintStyle: const TextStyle(
+            fontSize: 14,
+            color: AppColors.textLight,
+          ),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: AppColors.primary,
+            size: 22,
+          ),
+          suffixIcon: Container(
+            margin: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.tune_rounded, color: Colors.white, size: 18),
+          ),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Banner section ───────────────────────────────────────────────────────────
+class _BannerSection extends StatelessWidget {
+  final Future<List<dynamic>> futureBanners;
+  final int bannerIndex;
+  final PageController pageController;
+  final ValueChanged<int> onPageChanged;
+
+  const _BannerSection({
+    required this.futureBanners,
+    required this.bannerIndex,
+    required this.pageController,
+    required this.onPageChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<dynamic>>(
+      future: futureBanners,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return Container(
+            height: 160,
+            decoration: BoxDecoration(
+              color: AppColors.primaryPale,
+              borderRadius: BorderRadius.circular(20),
+            ),
+          );
+        }
+
+        final banners = snapshot.data!;
+
+        return Column(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: SizedBox(
+                height: 160,
+                child: PageView.builder(
+                  controller: pageController,
+                  itemCount: banners.length,
+                  onPageChanged: onPageChanged,
+                  itemBuilder: (_, i) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(
+                        banners[i]["image"],
+                        fit: BoxFit.cover,
+                      ),
+                      // subtle gradient overlay for readability
+                      Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [Color(0x55000000), Colors.transparent],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                banners.length,
+                (i) => AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: bannerIndex == i ? 20 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: bannerIndex == i ? AppColors.primary : AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ─── Section header ───────────────────────────────────────────────────────────
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final VoidCallback? onSeeAll;
+  const _SectionHeader({required this.title, this.onSeeAll});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 18,
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textDark,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ),
+        if (onSeeAll != null)
+          GestureDetector(
+            onTap: onSeeAll,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppColors.primaryPale,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Text(
+                "See all",
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ─── Category section ─────────────────────────────────────────────────────────
+class _CategorySection extends StatelessWidget {
+  final String token;
+  const _CategorySection({required this.token});
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = [
+      {"id": 1, "image": "assets/images/bracelet.jpg",  "name": "Bracelets", "emoji": "💎"},
+      {"id": 2, "image": "assets/images/earrings.jpg",  "name": "Earrings",  "emoji": "✨"},
+      {"id": 3, "image": "assets/images/nacklace.jpg",  "name": "Necklaces", "emoji": "📿"},
+      {"id": 4, "image": "assets/images/ring.jpg",       "name": "Rings",     "emoji": "💍"},
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionHeader(title: "Categories"),
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: categories.map((cat) {
+            return GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MenuPage(
+                    token: token,
+                    categoryId: cat["id"] as int,
+                  ),
+                ),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      shape: BoxShape.circle,
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x1AE8637A),
+                          blurRadius: 12,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: ClipOval(
+                      child: Image.asset(
+                        cat["image"] as String,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    cat["name"] as String,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMid,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Product section ──────────────────────────────────────────────────────────
+class _ProductSection extends StatelessWidget {
+  final Future<List<dynamic>> futureProducts;
+  const _ProductSection({required this.futureProducts});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<dynamic>>(
+      future: futureProducts,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return SizedBox(
+            height: 240,
+            child: Center(
+              child: CircularProgressIndicator(
+                color: AppColors.primary,
+                strokeWidth: 2,
+              ),
+            ),
+          );
+        }
+
+        final products = snapshot.data!;
+
+        return SizedBox(
+          height: 260,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: products.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 14),
+            itemBuilder: (context, i) => SizedBox(
+              width: 175,
+              child: _ProductCard(product: products[i]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ─── Product card ─────────────────────────────────────────────────────────────
+class _ProductCard extends StatelessWidget {
+  final dynamic product;
+  const _ProductCard({required this.product});
+
+  List<Widget> _buildStars(double rating) {
+    final int full = rating.floor();
+    final bool half = (rating - full) >= 0.5;
+    final List<Widget> stars = [];
+
+    for (int i = 0; i < full; i++) {
+      stars.add(const Icon(Icons.star_rounded, size: 12, color: AppColors.gold));
+    }
+    if (half) {
+      stars.add(const Icon(Icons.star_half_rounded, size: 12, color: AppColors.gold));
+    }
+    while (stars.length < 5) {
+      stars.add(const Icon(Icons.star_outline_rounded, size: 12, color: AppColors.gold));
+    }
+    return stars;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double rating = double.tryParse(product["rating"]?.toString() ?? "0") ?? 0;
+
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProductDetailPage(productId: product["id"]),
+        ),
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x10000000),
+              blurRadius: 14,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Image area
+            Stack(
+              children: [
+                Container(
+                  height: 120,
+                  decoration: const BoxDecoration(
+                    color: AppColors.cardSurface,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                    child: Image.network(
+                      product["image"],
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                    ),
+                  ),
+                ),
+                // Discount badge
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      "40% OFF",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                ),
+                // Wishlist
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.favorite_border_rounded,
+                      size: 15,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product["name"] ?? "",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textDark,
+                      letterSpacing: 0.1,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  // Stars
+                  Row(children: _buildStars(rating)),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "\$${product["price"]}",
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      // Buy now pill
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [AppColors.primary, AppColors.accent],
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          "Buy",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

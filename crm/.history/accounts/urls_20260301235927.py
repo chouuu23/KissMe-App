@@ -1,0 +1,14 @@
+from django.urls import path
+from .views import RegisterView, ProfileView, CustomLoginView,BannerListView,CategoryListCreateView
+from rest_framework_simplejwt.views import (
+    TokenRefreshView,
+)
+
+urlpatterns = [
+    path('register/', RegisterView.as_view(), name='register'),
+    path('login/', CustomLoginView.as_view(), name='login'),
+    path('refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('profile/', ProfileView.as_view(), name='profile'),
+    path('banners/', BannerListView.as_view(), name='banner-list'),
+    path('categories/', CategoryListCreateView.as_view(), name='category-list-create'),
+]

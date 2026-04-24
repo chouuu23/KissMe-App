@@ -1,0 +1,96 @@
+from rest_framework import serializers
+from .models import User, Banner,Category,Product
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+
+
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+
+        return {
+            "access_token": data["access"],
+            "refresh_token": data["refresh"],
+        }
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True)
+
+    class Meta:
+        model = User
+        fields = ['email', 'name', 'phone_number', 'address', 'password']
+
+    def create(self, validated_data):
+        password = validated_data.pop('password')
+
+        user = User(
+            email=validated_data['email'],
+            name=validated_data['name'],
+            phone_number=validated_data.get('phone_number'),
+            address=validated_data.get('address')
+        )
+
+        user.set_password(password)  # VERY IMPORTANT
+        user.save()
+
+        return user
+    
+
+
+
+
+class BannerSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Banner
+        fields = ['id', 'title', 'image', 'is_active', 'created_at']
+
+    def get_image(self, obj):
+        request = self.context.get('request')
+        if obj.image:
+            return request.build_absolute_uri(obj.image.url)
+        return None
+    
+
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ['categoryId', 'categoryName']
+
+
+
+
+class ProductSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Product
+        fields = '__all__'
+
+    def get_image(self, obj):
+        request = self.context.get('request')
+        if obj.image:
+            return request.build_absolute_uri(obj.image.url)
+        return None
+    
+
+from .models import Cart
+from rest_framework import serializers
+
+
+class CartSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source='product.name', read_only=True)
+    product_price = serializers.DecimalField(
+        source='product.price',
+        max_digits=10,
+        decimal_places=2,
+        read_only=True
+    )
+
+    class Meta:
+        model = Cart
+        fields = ['id', 'product', 'product_name', 'product_price', 'quantity']
