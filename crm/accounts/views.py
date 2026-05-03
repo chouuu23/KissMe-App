@@ -122,6 +122,12 @@ class QRRequestSerializer(serializers.Serializer):
     expiration_days = serializers.IntegerField(required=False, min_value=1, max_value=30)
 
 
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    new_password = serializers.CharField(min_length=6, write_only=True)
+
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def generate_qr(request):
@@ -228,6 +234,27 @@ def check_payment(request, md5):
 
     except Exception as e:
         raise APIException(str(e))
+
+
+@api_view(["POST"])
+def forgot_password(request):
+    serializer = ForgotPasswordSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    email = serializer.validated_data["email"].strip().lower()
+    new_password = serializer.validated_data["new_password"]
+
+    user = get_user_model().objects.filter(email__iexact=email).first()
+    if not user:
+        return Response(
+            {"error": "No account found for that email address."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    user.set_password(new_password)
+    user.save(update_fields=["password"])
+
+    return Response({"message": "Password reset successfully."}, status=status.HTTP_200_OK)
 
 
 class RegisterView(generics.CreateAPIView):

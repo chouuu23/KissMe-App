@@ -622,7 +622,7 @@ class _ProductMenuCard extends StatelessWidget {
                         ),
                         SizedBox(width: 4),
                         Text(
-                          "Free delivery",
+                          "\$1.5",
                           style: TextStyle(
                             fontSize: 11,
                             color: AppColors.textLight,

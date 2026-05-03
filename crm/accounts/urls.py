@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import AddressListView, ChangePasswordView, CreateReceipt, PrivacySettingsView, RegisterView, ProfileView, CustomLoginView, BannerListView, UserReceiptsView, get_categories, ProductListView, ProductDetailView, CartListCreateView, CartDetailView, FavoriteListCreateView, FavoriteDetailView, PaymentListCreateView, PaymentUpdateView, generate_qr, check_payment
+from .views import AddressListView, ChangePasswordView, CreateReceipt, PrivacySettingsView, RegisterView, ProfileView, CustomLoginView, BannerListView, UserReceiptsView, get_categories, ProductListView, ProductDetailView, CartListCreateView, CartDetailView, FavoriteListCreateView, FavoriteDetailView, PaymentListCreateView, PaymentUpdateView, generate_qr, check_payment, forgot_password
 from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
@@ -8,6 +8,7 @@ urlpatterns = [
     path('register/', RegisterView.as_view(), name='register'),
     path('login/', CustomLoginView.as_view(), name='login'),
     path('refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('forgot-password/', forgot_password, name='forgot-password'),
     path('profile/', ProfileView.as_view(), name='profile'),
     path('banners/', BannerListView.as_view(), name='banner-list'),
     path('categories/', get_categories),

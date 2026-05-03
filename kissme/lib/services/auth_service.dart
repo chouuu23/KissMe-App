@@ -72,6 +72,26 @@ class AuthService {
   }
 
   //////////////////////////////////////////////////////////////
+  /// FORGOT PASSWORD
+  //////////////////////////////////////////////////////////////
+  static Future<void> resetPassword({
+    required String email,
+    required String newPassword,
+  }) async {
+    final url = Uri.parse("$baseUrl/forgot-password/");
+
+    final response = await http.post(
+      url,
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({"email": email, "new_password": newPassword}),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception(_extractError(response));
+    }
+  }
+
+  //////////////////////////////////////////////////////////////
   /// CHECK IF USER IS LOGGED IN
   //////////////////////////////////////////////////////////////
   static Future<bool> isUserLoggedIn() async {
